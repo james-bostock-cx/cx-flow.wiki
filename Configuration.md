@@ -8,6 +8,7 @@
   * [Excluding Files from Zip Archive](#excludezip)
   * [Break build](#break)
   * [Override SAST project setting](#override)
+  * [Create Branched Project](#branchProject)
 * [WebHook Configuration](#webhook)
   * [WebHook URL Parameters - Code](#code)
   * [WebHook URL Override Parameters - Details](#details)
@@ -88,6 +89,8 @@ cx-flow:
      username: xxx
      password: xxx
      enabled: true
+     notification: true # default is false
+     cc: myemail@mycompany.com # comma-separated list of e-mails
   zip-exclude: \.git/.*, .*\.png
 
 checkmarx:
@@ -116,6 +119,9 @@ checkmarx:
   team-script: D:\\tmp\CxTeam.groovy # default empty/not used
   custom-state-map:
     "5": "SUSPICIOUS"
+  post-action-postback-id: 123456
+  settings-override: true #default false if not provide
+    cx-branch: false
 
 github:
   webhook-token: XXXXX
@@ -310,6 +316,8 @@ cx-flow:
      username: xxx
      password: xxx
      enabled: true
+     notification: true # default is false
+     cc: myemail@mycompany.com # comma-separated list of e-mails
   zip-exclude: \.git/.*, .*\.png
 ```
 
@@ -343,6 +351,20 @@ cx-flow:
 | `preserve-project-name`   | false                 | No       | Yes     | Yes          | When **False**: The project name will be the repository name after normalization (i.e. Front-End-dev). Legal characters are: `a-z`, `A-Z`, `0-9`, `-`, `_`, `.`. All other characters will be replaced in the normalization process with "-". <br/> When **True**: The project name will be the exact project name inputted without normalization (i.e. Front End-dev). <br/> **For attention:** <br/> 1. Not all scanners allow project names with invalid characters.<br/> 2. The preserve-project-name parameter is also effective for project name coming from config-as-code. |
 
 No* = Default is applied
+
+#### <a name="filtering">E-Mail notifications</a>
+
+```yaml
+cx-flow:
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: xxx
+    password: xxx
+    enabled: true
+    notification: true # default is false
+    cc: myemail@mycompany.com # comma-separated list of e-mails
+```
 
 #### <a name="filtering">Filtering</a>
 Filtering, as specified above, is available on the following criteria:
@@ -436,6 +458,9 @@ The configuration can be set or overridden at execution time using the command l
 | `exclude-files`           |                       | No       | Yes     | Yes      | Files to be excluded from Scan                                            |
 | `exclude-folders`         |                       | No       | Yes     | Yes      | Folders to be excluded from Scan                                          |
 | `custom-state-map`        |                       | No       | No      | Yes      | A map of custom result state identifiers to custom result state names |
+| `post-action-postback-id` |                       | No       | Yes     | Yes      | Sets the SAST project's post-scan action to use the post-scan action with the provided Id defined in SAST.If not provided, the project does not get configured to use a post-scan action. |
+| `settings-override`       |                       | No       | Yes     | Yes      | Defaults value false, if set to true the projects settings are re-written/overridden when each SAST scan is invoked from CxFlow |
+| `cx-branch` | false | No | Yes | Yes | A flag to enable branching of projects in CxSAST. |
 
 No* = Default is applied
 
@@ -459,20 +484,39 @@ checkmarx:
    portal-url: ${checkmarx.base-url}/cxwebinterface/Portal/CxWebService.asmx
    exclude-files: "*.tst,*.json"
    exclude-folders: ".git,test"
+   cx-branch: false
 ```
 **Note:**
 * Make sure to include `version: 9.0` (or higher) and `scope: access_control_api sast_rest_api`
 * The Team path must include the unix path separator **/**, the path is for example defined as follows: `/CxServer/Checkmarx/CxFlow`
 
+### <a name="override">Post back action </a>
+On using post back mode, Checkmarx post back action will be added to the Checkmarx project and that action will trigger the /postbackAction endpoint on CxFlow.
+
+```yaml
+checkmarx
+  ...
+  post-action-postback-id: 123456
+```
 
 ### <a name="override">Override project settings</a>
-The configuration can be set to override project settings with Cxflow configuration when triggering new scan for SAST project, or to avoid project setting update if property set to 'false'
+The configuration can be set to override project settings with Cxflow configuration when triggering new scan for SAST project, or to avoid project setting update if property set to 'false'.
+
+
+Defaults value is false, if set to true the projects settings like "scan-preset","post-action-postback-id" are re-written/overridden when each SAST scan is invoked from CxFlow.
 ```yaml
 checkmarx
   ...
   settings-override: true #default false if not provide
 ```
 
+### <a name="branchProject">Branched Project</a>
+A branched project is a child of a base project in CxSAST. Upon initiating a scan from the default branch of a repository, CxSAST creates a base project in the server with name `RepoName-defaultBranchName` and any subsequent scans from the branches of that repository will create child projects off of it with name `RepoName-currentBranchName`. The project count in CxSAST does not increase when a branched project is added. Branching of projects can be enabled by setting the `cx-branch` property to `true`.
+```yaml
+checkmarx
+  ...
+  cx-branch: true #default false if not provided
+```
 
 ## <a name="webhook">WebHook Configuration</a>
 Each repository type requires its own specific configuration block as defined below.  Each of these have available overrides that can be provided in the form of URL parameters or as a JSON configuration blob that is base64 encoded and provided as an url parameter (override=<XXXXXX>).
@@ -651,61 +695,86 @@ bitbucket:
 **Note**: As mentioned in the prerequisites, a service account is required that has appropriate access to the repositories that will be scanned, pull requests that will be commented on, GitHub issues that will be created/updated.
 
 ## <a name="json">JSON Config Override</a>
-The sample below illustrates an override configuration in JSON format. It has similarities with the YAML config blocks.  Its main use is to override cx-flow and Jira yaml configuration.
+The sample below illustrates an override configuration in JSON format. It has similarities with the YAML config blocks.  Its main use is to override cx-flow and Jira Yaml configuration.
+
+for more details, please refer to [Config as Code](https://github.com/checkmarx-ltd/cx-flow/wiki/Config-As-Code)
 
 ```jsonc
 {
-   "application": "test app",
-   "branches": ["develop", "main"],
-   "incremental": true,
-   "scan_preset": "Checkmarx Default",
-   "exclude_folders": "tmp/,test/",
-   "exclude_files": "*.tst,*.tmp",
-   "emails": ["xxxx@checkmarx.com"],
-   "filters": {
-     "severity": ["High", "Medium"],
-     "cwe": ["79", "89"],
-     "category": ["XSS_Reflected", "SQL_Injection"],
-     "state": ["Confirmed", "New"]
-   },
-   "jira": {
-     "project": "APPSEC",
-     "issue_type": "Bug",
-      "assignee": "admin",
-      "opened_status": ["Open","Reopen"],
-      "closed_status": ["Closed","Done"],
-      "open_transition": "Reopen Issue",
-      "close_transition": "Close Issue",
-      "close_transition_field": "resolution",
-      "close_transition_value": "Done",
-      "priorities": {
+  "version": 1.0,
+  "project": "XYZ-${repo}-${branch}",
+  "team": "/a/b/c",
+  "sast": {
+    "preset": "",
+    "engineConfiguration": "",
+    "incremental": "false", // values: "true" or "false"
+    "forceScan": "true", // values: "true" or "false"
+    "fileExcludes": "*.pyc, *.test, *.class",
+    "folderExcludes": "*test, out/, *bin"
+  },
+  "additionalProperties": {
+    "cxFlow": {
+      "application": "test app",
+      "branches": ["develop", "main", "master"],
+      "emails": ["xxxx@checkmarx.com"],
+      "bugTracker": "JIRA", // other possible values: "GitLab", "GitHub", "Azure"
+      "scanResubmit": "true", // values: "true" or "false"
+      "sshKeyIdentifier": "Key of the ssh-key-list parameter present in application.yml file."
+      "jira": {
+        "project": "APPSEC",
+        "issue_type": "Bug",
+        "assignee": "admin",
+        "opened_status": ["Open","Reopen"],
+        "closed_status": ["Closed","Done"],
+        "open_transition": "Reopen Issue",
+        "close_transition": "Close Issue",
+        "close_transition_field": "resolution",
+        "close_transition_value": "Done",
+        "priorities": {
           "High": "High",
           "Medium": "High",
           "Low": "High"
-       },
-       "fields": [
-         {
-           "type": "cx", //cx, static, result
-           "name": "xxx",
-           "jira_field_name": "xxxx",
-           "jira_field_type": "text", // security text | label | single-select | multi-select
-           "jira_default_value": "xxx"
-         },
-         {
+        },
+        "fields": [
+          {
+            "type": "cx", // cx, static, result
+            "name": "xxx",
+            "jira_field_name": "xxxx",
+            "jira_field_type": "text", // security text | label | single-select | multi-select
+            "jira_default_value": "xxx"
+          },
+          {
             "type": "result",
             "name": "xxx",
             "jira_field_name": "xxxx",
             "jira_field_type": "label"
-         },
-         {
+          },
+          {
             "type": "static",
             "name": "xxx",
             "jira_field_name": "xxxx",
             "jira_field_type": "label",
             "jira_default_value": "xxx"
-         }
-      ]
-   }
+          }
+        ]
+      },
+      "filters": {
+        "severity": ["High", "Medium"],
+        "cwe": ["79", "89"],
+        "category": ["XSS_Reflected", "SQL_Injection"],
+        "status": ["New", "Recurring"],
+        "state": ["Confirmed", "To Verify"]
+      }
+    }
+  },
+  "customFields": {
+    "field1": "value1",
+    "field2": "value2"
+  },
+  "scanCustomFields": {
+    "field3": "value3",
+    "field4": "value4"
+  }
 }
 ```
 
