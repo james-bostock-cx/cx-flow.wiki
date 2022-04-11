@@ -1,4 +1,5 @@
 * [Understanding the Data](#data)
+* [Understanding the result summary](#resultSummary)
 * [Jira](#jira)
   * [Label Prefix](#labelPrefix)
   * [Priorities](#priorities)
@@ -19,7 +20,7 @@
 * [NONE|WAIT](#none)
 
 ##  <a name="data">Understanding the Data</a>
-Checkmarx results are processed according to the following [scheme](https://checkmarx.atlassian.net/wiki/download/attachments/1276543114/cx.xsd?version=1&modificationDate=1557257271078&cacheVersion=1&api=v2).
+Checkmarx results are processed according to the following [scheme](https://raw.githubusercontent.com/checkmarx-ltd/cx-flow/develop/src/main/resources/samples/cx.xsd).
 
 The breakdown of the XML includes the following:
 
@@ -28,6 +29,33 @@ The breakdown of the XML includes the following:
 Issues are filtered based on the criteria found in the main configuration of CxFlow along with any particular overrides (severity, category, cwe, status).  From the XML structure, the **Source** identifier is the main tracking element.  The **Vulnerability+File** path is the key, and as additional line references are found for the same key, it is appended to the same issue reference.  See the development section for details on the ScanResults/Issue object structure.
 
 The best fix location would be a more appropriate value to track, which is currently unavailable.
+
+## <a name="resultSummary">Understanding the Result Summary</a>
+Once scan is finished and the results are retrieved then, cx-flow combines all issues in a single file that have the same category into a single issue, then the provided overrides for filters(severity,cwe,status,category,etc) are applied on those issues and a final list of Xissues is generated. Issues in the provided bug tracker are opened for the generated Xissues.
+
+**Example**</br>
+If **12 Medium level issues** were found in a file **src/authService.js** as described below
+
+| Sr. No. | Line Number | Issue Category                                                               |
+|---------|-------------|------------------------------------------------------------------------------|
+| 1       | 56 58       | Client HTML5 Insecure Storage\Path 1: -1(Clubbed with 5)                     |
+| 2       | 54 58       | Client HTML5 Insecure Storage\Path 2:                                        |
+| 3       | 165 167     | Client HTML5 Insecure Storage\Path 3: -1(Clubbed with 6)                     |
+| 4       | 161 167     | Client HTML5 Insecure Storage\Path 4:                                        |
+| 5       | 56 58       | Client HTML5 Insecure Storage\Path 4: -2(Clubbed with 1)                     |
+| 6       | 165 167     | Client HTML5 Insecure Storage\Path 4: -2(Clubbed with 3)                     |
+| 7       | 58 58       | Client HTML5 Insecure Storage\Path 7:                                        |
+| 8       | 167 167     | Client HTML5 Insecure Storage\Path 8:                                        |
+| 9       | 58 58       | Client HTML5 Store Sensitive data In Web Storage\Path 1: -2(Clubbed with 10) |
+| 10      | 58 58       | Client HTML5 Store Sensitive data In Web Storage\Path 2: -1(Clubbed with 9)  |
+| 11      | 167 167     | Client HTML5 Store Sensitive data In Web Storage\Path 3: -2(Clubbed with 12) |
+| 12      | 167 167     | Client HTML5 Store Sensitive data In Web Storage\Path 4: -1(Clubbed with 11) |
+
+Issues **[1]**, and **[5]** are clubbed as the category of the issue and the filename is same. Similarly, issues **[3]** and **[6]**, **[9]** and **[10]**, and **[11]** and **[12]** are clubbed. 
+
+Since the issues are clubbed, the total count of **12 Medium issues** is now converted to **8 Medium issues**.
+[[/Images/CxSAST_Result_Summary.PNG|CxSAST Result Summary]]
+In the above image the vulnerability count in **Cx-SAST Summary** and **Violation Summary** is different because **Violation Summary** displays all the clubbed and then filtered vulnerabilities count, while **Cx-SAST Summary** (and **Cx-SCA Summary**) displays all the vulnerabilities present in a project.
 
 ## <a name="jira">Jira</a>
 Jira has the most complex configuration use case as it supports a variety of custom fields, custom workflows and custom transitions.
@@ -55,6 +83,10 @@ jira:
       - Done
    sast-issue-summary-format: "[VULNERABILITY] in [PROJECT] with severity [SEVERITY] @ [FILENAME]"
    sast-issue-summary-branch-format: "[VULNERABILITY] in [PROJECT] with severity [SEVERITY] @ [FILENAME][[BRANCH]]"
+   suppress-code-snippets:
+      - Hardcoded_Password_in_Connection_String
+      - Password_In_Comment
+      - Use_Of_Hardcoded_Password
    fields:
 #    - type: cx #[ cx | static | result ]
 #      name: Platform # cx custom field name | cwe, category, severity, application, *project*, repo-name, branch, repo-url, namespace, recommendations, loc, site, issueLink, filename, language
@@ -190,7 +222,10 @@ similarity-id - Cx Similarity ID
   * _multi-select_ (the CSV format is used and broken into multiple select values)
   * _single-select_
   * _security_ (used for issue security levels)
+  * _component_ (used for build in Jira Component/s field)
 * **jira-default-value** - Static value if no value can be determined for the respective field (Optional)
+* **skip-update**: The value is only provided during the initial creation of the ticket and not updated during subsequent iterations
+* **offset**: Used with system-date, the value of offset is added to the system date
 
 ### <a name="assigningTickets">Assigning tickets to a user</a>
 Jira tickets can be assigned to a user when they are created. This can be achieved in the following way.
@@ -220,6 +255,17 @@ The sast-issue-summary-format and sast-issue-summary-branch-format properties ca
 **[VULNERABILTY]** → The vulnerability
 
 The default Jira issue summary format (for CxSAST issues) is `[PREFIX][VULNERABILITY] @ [FILENAME][POSTFIX]` (`[PREFIX][VULNERABILITY] @ [FILENAME] [[BRANCH]][POSTFIX]` if the `--branch` command line option has been used).
+
+### <a name="suppressCodeSnippets">Suppressing Code Snippets</a>
+
+When creating a Jira ticket, CxFlow will add a code snippet to the ticket. Sometimes, it is preferable to suppress the creation of code snippets as they may contain sensitive information (e.g., hard-coded passwords). The suppress-code-snippets property can be used to specify a list of vulnerabilities for which code snippets will not be created. For example:
+
+```
+   suppress-code-snippets:
+      - Hardcoded_Password_in_Connection_String
+      - Password_In_Comment
+      - Use_Of_Hardcoded_Password
+```
 
 ### <a name="issueSummaryFormat">Jira Issue Handling for Scan Mode</a>
 * Jira Issue will be created with Label as SAST scanner and SCA scanner after the scan.
