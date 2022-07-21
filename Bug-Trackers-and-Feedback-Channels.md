@@ -1,5 +1,8 @@
 * [Understanding the Data](#data)
 * [Understanding the result summary](#resultSummary)
+* [Understanding issue creation process](#issuecreation)
+  * [Issue creation for all bug trackers except JIRA](#forallbt)
+  * [Issue creation when bug tracker is JIRA](#forjirabt)
 * [Jira](#jira)
   * [Label Prefix](#labelPrefix)
   * [Priorities](#priorities)
@@ -7,6 +10,7 @@
   * [Fields](#fields)
   * [Assigning tickets to a user](#assigningTickets)
   * [Configuring the Jira Issue Summary](#issueSummaryFormat)
+  * [Jira Issue Handling](#issueHandling)
 * [Custom Bug trackers](#custom)
 * [Azure DevOps Work Items](#azure)
 * [GitLab Issues](#gitlab)
@@ -58,6 +62,17 @@ Issues **[1]**, and **[5]** are clubbed as the category of the issue and the fil
 Since the issues are clubbed, the total count of **12 Medium issues** is now converted to **8 Medium issues**.
 [[/Images/CxSAST_Result_Summary.PNG|CxSAST Result Summary]]
 In the above image the vulnerability count in **Cx-SAST Summary** and **Violation Summary** is different because **Violation Summary** displays all the clubbed and then filtered vulnerabilities count, while **Cx-SAST Summary** (and **Cx-SCA Summary**) displays all the vulnerabilities present in a project.
+
+## <a name="issuecreation">Understanding issue creation process</a>
+### <a name="forallbt">Issue creation for all bug trackers except JIRA</a>
+* Initially if a project is scanned with both the scanners enabled(CxSAST and CxSCA), then based on their results issues will be generated in the configured bug-tracker. 
+* Issues are created with a prefix(`CX ` for CxSAST and `CX:` for CxSCA) to differentiate the issues of scanners. 
+* Now a subsequent scan is done on the same project with only one scanner enabled, then based on the results only those issues will be updated, closed or reopened which contains the prefix for the configured scanner. Issues which do not contain scanner specific prefix will not be touched(updated/closed/reopened).
+
+### <a name="forjirabt">Issue creation when bug tracker is JIRA</a>
+* In case of JIRA as a bug tracker, issues created for results of any scanner also contain the prefix like other scanners but this prefix is configurable in JIRA, hence to differentiate results of scanners, a label of scanner with the scanner name is added. example `Scanner:SCA`, `Scanner:SAST`. 
+* If both the scanners are enabled to scan a project then issues in JIRA will be created based on the results of the scanner and the issues will be labelled with the scanner name. 
+* Now any subsequent scan is done on the same project with only one scanner enabled, only those issues will be updated,closed or reopened for which the label `Scanner:` matches with the scanner configured in cxflow during scan.
 
 ## <a name="jira">Jira</a>
 Jira has the most complex configuration use case as it supports a variety of custom fields, custom workflows and custom transitions.
@@ -271,28 +286,10 @@ When creating a Jira ticket, CxFlow will add a code snippet to the ticket. Somet
       - Use_Of_Hardcoded_Password
 ```
 
-### <a name="issueSummaryFormat">Jira Issue Handling for Scan Mode</a>
-* Jira Issue will be created with Label as SAST scanner and SCA scanner after the scan.
-* Issue will be filtered on the bases of type of scan (SCA or SAST) and issue will be Update/Open/Close for which scan is initiated that project.
-* For scan initiated for both SCA and SAST then issues for both type of scan will be created or updated for that project.If User re-run scan for any one type 
- either SCA or SAST for same project id, then Issue will be updated for that scan type and Issues for other scan type(created before re-run) will 
- not be impacted. 
-
-**Description**
-
-1. Run the SAST and SCA scan the CLI mode.
-```
- $ java -jar .\cx-flow-1.6.29.jar --spring.config.location="application.yml" --scan --f=.\TestProj  --cx-flow.enabled-vulnerability-scanners="sca,sast" --cx-team=CxServer --cx-project=TestProj--app=TestProj --cx-flow.bug-tracker=JIRA --logging.level.com.checkmarx.flow.custom=debug --logging.level.com.checkmarx.flow.service=debug --logging.level.com.checkmarx.flow.utils=debug --logging.level.com.checkmarx.sdk.service=debug
-``` 
-2. Run the SCA or SAST scan from CLI mode.
-```
- $ java -jar .\cx-flow-1.6.29.jar --spring.config.location="application.yml" --scan --f=.\TestProj  --cx-flow.enabled-vulnerability-scanners="sca" --cx-team=CxServer --cx-project=TestProj--app=TestProj --cx-flow.bug-tracker=JIRA --logging.level.com.checkmarx.flow.custom=debug --logging.level.com.checkmarx.flow.service=debug --logging.level.com.checkmarx.flow.utils=debug --logging.level.com.checkmarx.sdk.service=debug
-``` 
-```
- $ java -jar .\cx-flow-1.6.29.jar --spring.config.location="application.yml" --scan --f=.\TestProj  --cx-flow.enabled-vulnerability-scanners="sast" --cx-team=CxServer --cx-project=TestProj--app=TestProj --cx-flow.bug-tracker=JIRA --logging.level.com.checkmarx.flow.custom=debug --logging.level.com.checkmarx.flow.service=debug --logging.level.com.checkmarx.flow.utils=debug --logging.level.com.checkmarx.sdk.service=debug
-``` 
-
-Issue created in Step 1 will not be closed in Sept 2, because issue identified in scan will be compared with issue already in Jira for that Project based on type of Scan (SAST, SCA or both).
+### <a name="issueHandling">Jira Issue Handling</a>
+* Issues in JIRA are tagged with a label of `Scanner` with its value being either `SCA` or `SAST` based on the scanner result for which issue is created.
+* There will be filtering of issues based on the type of scan (SCA or SAST) and issues will be updated/created/closed based on the type of scanner used to initiate the scan for that project. 
+* If a scan is initiated for both SCA and SAST, issues of both the scanner types will be created or updated. Re-running scans for either SCA or SAST for the same project id will update issues for that scanner only. Issues of the other type scanner(created before re-run) will not be affected. 
 
 ## <a name="custom">Custom Bug Trackers</a>
 Refer to the [development section](https://github.com/checkmarx-ltd/cx-flow/wiki/Development) for the implementation approach.
@@ -357,6 +354,7 @@ cx-flow:
   
 gitlab:
    file-path: ./gl-sast-report.json
+   gitlab-dashboard-version="2.0" //We are supporting Gitlab Dashboard schema version 14.1.2 which is default version but if we user want to configure to old schema version we are also suporting 2.0.
 ```
 [[/Images/bug3.png|Screenshot of GitLab dashboard]]
 
@@ -633,10 +631,11 @@ The file system path and the file naming format are required.
 **[TIMESTAMP]** → Current timestamp (yyyyMMdd.HHmmss format)
 
 ## <a name="email">Email Notifications</a>
-CxFlow works with SMTP and SendGrid to notify users through e-mail. 
+CxFlow works with SMTP and Sendgrid to notify users through e-mail. 
 
 ```yaml
 cx-flow:
+  contact: admin@yourdomain.com
   bug-tracker: Email
   mail:
     host: smtp.gmail.com
@@ -648,7 +647,29 @@ cx-flow:
       api-token: your-sendgrid-token-here
 ```
 
-`cx-flow.mail.notification` send two e-mail events: Scan Submitted and Scan Completed. The default is `false` (no e-mail are sent, even if all parameters are configured).
+`cx-flow.mail.notification` send two e-mail events: Scan Submitted and Scan Completed. The default is `false` (no e-mails are sent, even if all parameters are configured).
+
+If `cx-flow.mail.notification` is set to `true`, by default the scan submitted and the scan completed (summary) e-mails are sent by default. You can disable each one of these events using `cx-flow.mail.enabled-notifications` sub-properties:
+
+```yaml
+cx-flow:
+  contact: admin@yourdomain.com
+  bug-tracker: Email
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: xxx
+    password: xxx
+    notification: true # Required if using SendGrid
+    enabled-notifications: # if `notification` is true, you can customize the events. The defaults are below.
+      scan-submitted: false
+      scan-summary: true
+      scan-summary-with-empty-results: true
+    sendgrid:
+      api-token: your-sendgrid-token-here
+```
+
+When `cx-flow.mail.enabled-notifications.scan-summary-with-empty-results` is set to `false`, CxFlow checks for the total number of SAST results. If they are zero, the e-mail is not sent. 
 
 If using SMTP, the following fields are required:
 
@@ -663,7 +684,7 @@ cx-flow:
     notification: true
 ```
 
-If using SendGrid, only the notification field and the API Token are required.
+If using Sendgrid, only the notification field and the API Token are required.
 
 ```yaml
 cx-flow:
@@ -672,6 +693,43 @@ cx-flow:
     sendgrid:
       api-token: your-sendgrid-token-here
 ```
+
+Sendgrid requires a trusted sender. This can be configured at `cx-flow.contact`. Otherwise, `donotreply@checkmarx.com` will be set as default.
+
+```yaml
+cx-flow:
+  contact: emailthatsendgridtrusts@yourdomain.com
+```
+
+### E-mail Templates
+
+CxFlow comes with two different e-mail templates, one for each event below:
+
+- Scan submitted to Checkmarx
+- Successfully completed scan, showing results. 
+
+CxFlow uses [Thymeleaf](https://www.thymeleaf.org/) for templating. Templates can be found at `/src/main/resources/templates` folder.
+
+If you wish to use your own templates, you can override the following parameters:
+
+```yaml
+cx-flow:
+  mail:
+    templates:
+      scan-submitted: C:\your\folder\my-scan-submitted-notification.html
+      scan-completed-successfully: C:\your\folder\custom-scan-report.html
+```
+
+The Scan completed successfully report receives the following objects:
+
+- `repo_fullname`
+- `repo`
+- `link`
+- `issues`
+  - `issue.link`
+  - `issue.severity`
+  - `issue.vulnerability`
+  - `issue.filename`
 
 ## <a name="none">NONE | WAIT</a>
 If you want to trigger scans asynchronously, use **NONE**  

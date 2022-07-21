@@ -339,6 +339,9 @@ cx-flow:
      cc: myemail@mycompany.com # comma-separated list of e-mails
   zip-exclude: \.git/.*, .*\.png
   comment-script: location/to/commentScript.groovy
+  core-poolsize: 54
+  max-poolsize: 302
+  queue-capacityarg: 600
 ```
                
 | Config                    | Default               | Required | WebHook | Command Line | Notes                                                                    |
@@ -346,7 +349,7 @@ cx-flow:
 | `contact`                 |                       | No       |         |              | Contact email for the CxFlow administrator                               |
 | `bug-tracker`             |                       | Yes      | Yes     | Yes          | Must be one of the following: <br />- None<br />- Jira<br />- Email<br />- Any value specified in the bug-tracker-impl custom bean implementations list (a white list of bug tracker implementations)<br /><br /> **Note**:  JIRA/EMAIL/NONE are built in and not required in the bug-tracker-impl list |
 | `bug-tracker-impl`        |                       | No (Only if using one of the applicable bug tracker implementations) | Yes | Yes | List of available bug trackers (feedback channels). Currently support for: <br />- Csv<br />- Json<br />- CxXML<br />- GitLab<br />- GitHub<br />- Azure<br />- Rally |
-| `branches`                |                       | No       | Yes     | No           | List of protected branches that drive scanning within the WebHook flow. If a pull or push event is initiated to one of the protected branches listed here, the scan is initiated. For example:<br />- develop<br />- main<br />- security<br />- release-\w+<br /><br />If no value is provided, all branches are applicable.<br /><br />Regular expressions are supported. (i.e. release-\w+ will match any branches starting with "release-") |
+| `branches`                |                       | No       | Yes     | Yes          | List of protected branches that drive scanning within the WebHook flow. If a pull or push event is initiated to one of the protected branches listed here, the scan is initiated. For example:<br />- develop<br />- main<br />- security<br />- release-\w+<br /><br />If no value is provided, all branches are applicable.<br /><br />Regular expressions are supported. (i.e. release-\w+ will match any branches starting with "release-") |
 | `branch-script`           |                       | No       | Yes     | No           | A **groovy** script that can be used to decide, if a branch is applicable for scanning. This applies to any client custom lookups and other integrations.  The script is passed as a **"request"** object of the type **com.checkmarx.flow.dto.ScanRequest** and must return **boolean** (true/false). If this script is provided, it is used for all decisions associated with determining applicability for a branch event to be scanned. **A sample script is attached to this page. |
 | `filter-severity`         |                       | No       | Yes     | Yes          | The severity can be filtered during feedback (**High**, **Medium**, **Low**, **Informational**).  If no value is provided, all severity levels are applicable. |
 | `filter-category`         |                       | No       | Yes     | Yes          | The list of vulnerability types to be included with the results (**Stored_XSS**, **SQL_Injection**) as defined within Checkmarx.  If no value is provided, all categories are applicable. |
@@ -376,6 +379,10 @@ cx-flow:
 | `merge-id`                | Merge Id              | No       | No      | Yes          | Pass Merge Id from CLI mode for Specific Merge Request. Used in by GiLab CI/CD Pipeline.|
 | `merge-title`             | Merge Title           | No       | No      | Yes          | Pass Merge Title from CLI mode for Specific Merge Request. Used in by GiLab CI/CD Pipeline.|
 | `comment-script` | | No | Yes | Yes | A **groovy** script that can be used to determine the scan comment to be sent to the CxSAST server during a scan. see details [here](https://github.com/checkmarx-ltd/cx-flow/wiki/External-Scripts#scanComment) |
+| `core-poolsize` | 50 | No | No | Yes | The amount of worker which can work on a thread parallelly. |
+| `max-poolsize` | 200 | No | No | Yes | The amount of threads which can be created parallelly. |
+| `queue-capacity` | 10000 | No | No | Yes | When the amount of threads present are more than the max poolsize then the threads will wait in the queue. This parameter defines the size of that queue. |
+
 
 No* = Default is applied
 
