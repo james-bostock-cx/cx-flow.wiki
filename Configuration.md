@@ -82,7 +82,7 @@ cx-flow:
   scan-result-queue: 8
   break-build: false
   scan-resubmit: false
-  branch-Protection-Enabled: false
+  branch-protection-enabled: false
   preserve-project-name: false
   http-connection-timeout: xxx # milliseconds - default 30000
   http-read-timeout: xxx # milliseconds - default 120000
@@ -321,7 +321,7 @@ cx-flow:
   track-application-only: false
   web-hook-queue: 20
   scan-result-queue: 8
-  branch-Protection-Enabled: false
+  branch-protection-enabled: false
   break-build: false
   scan-resubmit: false
   preserve-project-name: false
@@ -364,7 +364,7 @@ cx-flow:
 | `web-hook-queue`          | 100                   | No*      | Yes     | No           | The maximum number of active scans initiated via WebHook at a given time. Requests remain queued until a slot is free.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `scan-result-queue`       | 4                     | No*      | Yes     | Yes          | The maximum number of scan results being processed at the same time. Requests remain queued until a slot is free. <br />As XML files can become large, it is important to limit the number that can be processed at the same time.                                                                                                                                                                                                                                                                                                                                                 |
 | `break-build`             | false                 | No*      | No      | Yes          | A non-zero return code (10) is provide when any of the filtering criteria is met within scan results. See detail [here](https://github.com/checkmarx-ltd/cx-flow/wiki/Thresholds-and-policies#breakBuild)                                                                                                                                                                                                                                                                                                                                                                          |
-| `branch-Protection-Enabled`| false                 | No*      | No      | Yes          | If Value set is true then only protected branches will scan by cx-flow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `branch-protection-enabled`| false                 | No*      | No      | Yes          | If Value set is true then only protected branches will scanned by cx-flow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `http-connection-timeout` | 30000                 | No*      | Yes     | Yes          | Http client connection timeout setting.  Not applied for the Jira client.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `http-read-timeout`       | 120000                | No*      | Yes     | Yes          | Http client read timeout setting.  Not applied for the Jira client.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `mail`                    | enabled:false         | No*      | Yes     | Yes          | SMTP configuration - host, port, username, password, enabled (false by default).  When enabled, email is a valid feedback channel, and an html template is used to provide result details. During WebHook execution, the email is sent to the list of committers in the push event.                                                                                                                                                                                                                                                                                                
@@ -698,18 +698,21 @@ github:
    block-merge: true
    detailed: false
    scan-submitted-comment: false
+   max-description-length : <should be greater than 4 and less than 50000>
+   max-delay : <minimum value should be 3>
 ```
 
-| Configuration            | Default        | Description     |
-|--------------------------|----------------|-----------------|
-| `webhook-token`          |                | Token used as a shared secret when calling the CxFlow WebHook WebService.  It authenticates users for the request. GitHub signs the request with this value, and the signature is validated on the receiving end. |
-| `token`                  |                | The API token with access to the repository, with at least Read only access to the code, the ability to add comments to pull requests, and the ability to create GitHub Issues. |
-| `url`                    |                | Main repo url for GitHub |
-| `api-url`                |                | The API endpoint for GitHub, which is a different context or potentially FQDN than the main repo url.
-| `false-positive-label`   | false-positive | A label that can be defined within the GitHub Issue feedback that is used to ignore issues |
-| `block-merge`            | false          | When triggering scans based on PullRequest, this will create a new status of pending, which will block the merge ability until the scan is complete in Checkmarx. |
-| `scan-submitted-comment` | true           | Comment on PullRequest with "Scan submitted (or not submitted) to Checkmarx ...". | 
-
+| Configuration            | Default   | Description                                                                                                                                                                                                       |
+|--------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `webhook-token`          |           | Token used as a shared secret when calling the CxFlow WebHook WebService.  It authenticates users for the request. GitHub signs the request with this value, and the signature is validated on the receiving end. |
+| `token`                  |           | The API token with access to the repository, with at least Read only access to the code, the ability to add comments to pull requests, and the ability to create GitHub Issues.                                   |
+| `url`                    |           | Main repo url for GitHub                                                                                                                                                                                          |
+| `api-url`                |           | The API endpoint for GitHub, which is a different context or potentially FQDN than the main repo url.                                                                                                             
+| `false-positive-label`   | false-positive | A label that can be defined within the GitHub Issue feedback that is used to ignore issues                                                                                                                        |
+| `block-merge`            | false     | When triggering scans based on PullRequest, this will create a new status of pending, which will block the merge ability until the scan is complete in Checkmarx.                                                 |
+| `scan-submitted-comment` | true      | Comment on PullRequest with "Scan submitted (or not submitted) to Checkmarx ...".                                                                                                                                 | 
+| `max-description-length` | 50000     | Manages number of characters to view in issue description.(value should be greater than 4 and less than 50000)                                                                                                    |
+| `max-delay`              |           | When Secondary rate limit is hit, it will delay each API call for issue creation(Mininum value should be 3)                                                                                                       |
 **Note**: A service account is required with access to the repositories that will be scanned, pull requests that will be commented on, and GitHub issues that will be created/updated.
 
 ### <a name="gitlab">GitLab</a>
